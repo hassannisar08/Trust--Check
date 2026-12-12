@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/scanHistory/{scanId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function isValidScan() {
+        return request.resource.data.keys().hasAll([
+            'scanType',
+            'score',
+            'riskLevel',
+            'createdAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'scanType',
+            'score',
+            'riskLevel',
+            'createdAt'
+          ])
+          && request.resource.data.scanType in ['URL', 'Email', 'SMS', 'Password']
+          && request.resource.data.score is int
+          && request.resource.data.score >= 0
+          && request.resource.data.score <= 100
+          && request.resource.data.riskLevel in ['Low', 'Medium', 'High']
+          && request.resource.data.createdAt == request.time;
+      }
+
+      allow read: if isOwner();
+      allow create: if isOwner() && isValidScan();
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
